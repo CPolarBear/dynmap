@@ -68,8 +68,9 @@ public class GenericChunk {
     public final BiomeMap getBiome(GenericChunkPos pos) {
     	return getSection(pos.y).biomes.getBiome(pos);
     }
+    // True if every block in the section is air - used by the renderer to skip the section
     public final boolean isSectionEmpty(int cy) {
-    	return getSection(cy << 4).isEmpty;
+    	return getSection(cy << 4).isAllAir;
     }
     public final long getInhabitedTicks() {
         return inhabitedTicks;

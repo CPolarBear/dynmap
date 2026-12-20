@@ -653,6 +653,8 @@ public class IsoHDPerspective implements HDPerspective {
         private boolean raytraceSkipEmpty(MapChunkCache cache) {
         	int minsy = cache.getWorld().minY >> 4;
             while(cache.isEmptySection(sx, sy, sz)) {
+                /* Skipped blocks are all air: same block state as stepping through them would leave */
+                blocktype = DynmapBlockState.AIR;
                 /* If Y step is next best */
                 if((st_next_y <= st_next_x) && (st_next_y <= st_next_z)) {
                     sy += y_inc;

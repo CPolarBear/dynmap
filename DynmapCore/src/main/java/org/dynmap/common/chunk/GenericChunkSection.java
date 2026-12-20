@@ -12,6 +12,7 @@ public class GenericChunkSection {
 	public final LightingAccess sky;	// Access for sky light data
 	public final LightingAccess emitted;	// Access for emitted light data
 	public final boolean isEmpty;	// if true, section is all air with default sky and emitted light
+	public final boolean isAllAir;	// if true, every block in the section is air (lighting may be non-default)
 	
 	// Block state access interface
 	public interface BlockStateAccess {
@@ -168,12 +169,13 @@ public class GenericChunkSection {
 			return light;
 		}
 	}	
-	private GenericChunkSection(BlockStateAccess blks, BiomeAccess bio, LightingAccess skyac, LightingAccess emitac, boolean empty) {
+	private GenericChunkSection(BlockStateAccess blks, BiomeAccess bio, LightingAccess skyac, LightingAccess emitac, boolean empty, boolean allAir) {
 		blocks = blks;
 		biomes = bio;
 		sky = skyac;
 		emitted = emitac;
 		isEmpty = empty;
+		isAllAir = empty || allAir;
 	}
 	@Override
 	public String toString() {
@@ -184,7 +186,7 @@ public class GenericChunkSection {
 	private static final LightingAccess defaultLight = new LightingAccessSingle(0);
 	
 	// Shared default empty section
-	public static final GenericChunkSection EMPTY = new GenericChunkSection(defaultBlockState, defaultBiome, new LightingAccessSingle(15), defaultLight, true);
+	public static final GenericChunkSection EMPTY = new GenericChunkSection(defaultBlockState, defaultBiome, new LightingAccessSingle(15), defaultLight, true, true);
 	
 	// Factory for building section
 	public static class Builder {
@@ -307,12 +309,12 @@ public class GenericChunkSection {
 		// Build copy from existing section with new skylight (YZX nibble array)
 		public GenericChunkSection buildFrom(GenericChunkSection s, byte[] sky) {
 			LightingAccess skyA = new LightingAccess3D(sky);
-			return new GenericChunkSection(s.blocks, s.biomes, skyA, s.emitted, s.isEmpty); 
+			return new GenericChunkSection(s.blocks, s.biomes, skyA, s.emitted, s.isEmpty, s.isAllAir);
 		}
 		// Build copy from existing section with new single value skylight
 		public GenericChunkSection buildFrom(GenericChunkSection s, int singlesky) {
 			LightingAccess skyA = new LightingAccessSingle(singlesky);
-			return new GenericChunkSection(s.blocks, s.biomes, skyA, s.emitted, s.isEmpty); 
+			return new GenericChunkSection(s.blocks, s.biomes, skyA, s.emitted, s.isEmpty, s.isAllAir);
 		}
 		
 		// Build section based on current builder state
@@ -333,12 +335,22 @@ public class GenericChunkSection {
 				}
 			}
 			BlockStateAccess bs;
+			boolean allAir = false;
 			if (bsaccum != null) {
 				bs = new BlockStateAccess3D(bsaccum);
 				bsaccum = null;
 				empty = false;
 			}
 			else if (bspal != null) {	// 3D palette
+				// Since 1.18, sections that are all air are saved with an air-only palette: flag them so
+				// the renderer can skip them instead of stepping through every block
+				allAir = true;
+				for (DynmapBlockState pe : bspal) {
+					if ((pe == null) || pe.isNotAir()) {
+						allAir = false;
+						break;
+					}
+				}
 				// Only one state in palette?
 				if (bspal.length == 1) {
 					bs = new BlockStateAccessSingle(bspal[0]);	// Just single
@@ -355,6 +367,7 @@ public class GenericChunkSection {
 			}
 			else {
 				bs = new BlockStateAccessSingle(bsaccumsing);
+				allAir = bsaccumsing.isAir();
 				bsaccumsing = DynmapBlockState.AIR;
 			}
 			// See if biome access can be reduced to single
@@ -389,7 +402,7 @@ public class GenericChunkSection {
 				ba = new BiomeAccessSingle(baaccumsingle);
 				baaccumsingle = BiomeMap.NULL;
 			}
-			return new GenericChunkSection(bs, ba, sk, em, empty); 
+			return new GenericChunkSection(bs, ba, sk, em, empty, allAir);
 		}
 	}
 }
